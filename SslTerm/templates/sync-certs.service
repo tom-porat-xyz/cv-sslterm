@@ -1,0 +1,7 @@
+[Unit]
+Description=Update local SSL certificates (for HAProxy)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={SystemInfo.ProgramBinPath} sync-certs

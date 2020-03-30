@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+
+  <!-- Build a Linux executable, to use: just copy to target host and run it -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>netcoreapp3.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- See:
+         https://github.com/dotnet/corefx/blob/master/Documentation/architecture/globalization-invariant-mode.md
+         sacrifice globalization options to be more portable (ICU package is not always installed)
+    -->
+    <RuntimeHostConfigurationOption Include="System.Globalization.Invariant" Value="true" />
+  </ItemGroup>
+
+
+  <!-- Embed template text files inside the assembly -->
+  <ItemGroup>
+    <EmbeddedResource Include="templates\**" />
+  </ItemGroup>
+
+
+  <!-- Packages (managed by `dotnet add/remove package`)-->
+  <ItemGroup>
+    <PackageReference Include="Config.Net" Version="4.14.23" />
+    <PackageReference Include="MedallionShell" Version="1.6.1" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="3.1.2" />
+    <PackageReference Include="NLog" Version="4.6.8" />
+    <PackageReference Include="SmartFormat.NET" Version="2.5.0" />
+    <PackageReference Include="StyleCop.Analyzers" Version="1.1.118">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="System.CommandLine" Version="2.0.0-beta1.20104.2" />
+  </ItemGroup>
+
+
+
+
+</Project>
