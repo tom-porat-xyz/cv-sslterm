@@ -90,7 +90,15 @@ namespace SslTerm.Cmd
             var files = Directory.EnumerateFiles(SystemInfo.DirSyncCertsCopy);
             foreach (var f in files)
             {
-                ProcessCertificate(f, SystemInfo.DirSyncCertsGen);
+                try // FIXME - this needs to be handled inside ProcessCertificate()
+                {
+                    ProcessCertificate(f, SystemInfo.DirSyncCertsGen);
+                }
+                catch (Exception e)
+                {
+                    Program.LOGGER.Debug("file {} crashed ProcessCertificate(): {}", f, e);
+                }
+
             }
 
             var validCount = Directory.EnumerateFiles(SystemInfo.DirSyncCertsGen).Count();
