@@ -100,12 +100,28 @@ namespace SslTerm
             foreach (var cmdName in commandHandlers.Keys)
             {
                 var cmdObj = (Command)rootcmd.Children[cmdName];
-                var cmdAction = CommandHandler.Create(commandHandlers[cmdName]);
-
-                cmdObj.Handler = cmdAction;
+                cmdObj.Handler = RunCommand(commandHandlers[cmdName]);
             }
 
             return rootcmd;
+        }
+
+        private static ICommandHandler RunCommand(Action cmd)
+        {
+            Func<int> run = () =>
+            {
+                try
+                {
+                    cmd.Invoke();
+                    return 0;
+                }
+                catch (System.Exception e)
+                {
+                    Program.LOGGER.Fatal(e);
+                    return 1;
+                }
+            };
+            return CommandHandler.Create(run);
         }
     }
 }
