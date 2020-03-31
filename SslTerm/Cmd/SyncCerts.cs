@@ -4,6 +4,9 @@ namespace SslTerm.Cmd
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using Org.BouncyCastle.Asn1.X509;
+    using Org.BouncyCastle.OpenSsl;
+    using Org.BouncyCastle.Pkcs;
     using SslTerm.Config;
 
     public static class SyncCerts
@@ -70,7 +73,7 @@ namespace SslTerm.Cmd
 
             // clean target directory - so removal from the share will take effect.
             // certs that are still valid will be re-created.
-            Linux.Run("rm", "-rf", SystemInfo.DirSyncCertsGen + "/*.pem");
+            Linux.Run("rm", "-rf", SystemInfo.DirSyncCertsGen + "/*");
 
             // dirs are not supported, but if they exists,
             // log about it so it will be known without needing to check this source code.
@@ -81,22 +84,11 @@ namespace SslTerm.Cmd
             }
 
             // read all the files in the local copy of the share,
-            // CertsGenerator will the logic of sifting through it all,
             // in the end it will spit out normalized key+cert files, if the cert is valid.
-            var gen = new CertsGenerator();
             var files = Directory.EnumerateFiles(SystemInfo.DirSyncCertsCopy);
             foreach (var f in files)
             {
-                gen.Add(f);
-            }
-
-            foreach (var tup in gen.GetCerts())
-            {
-                var domain = tup.Item1;
-                var contents = tup.Item2;
-                var filename = string.Format("{0}/{1}.pem", SystemInfo.DirSyncCertsGen, domain);
-                File.WriteAllText(filename, contents);
-                Program.LOGGER.Debug("valid domain: {domain}", domain);
+                ProcessCertificate(f, SystemInfo.DirSyncCertsGen);
             }
 
             var validCount = Directory.EnumerateFiles(SystemInfo.DirSyncCertsGen).Count();
@@ -109,119 +101,62 @@ namespace SslTerm.Cmd
             Linux.Run("systemctl", "reload", SystemInfo.UnitHaproxy);
         }
 
-        private class CertsGenerator
+        private static void ProcessCertificate(string filename, string dstDir)
         {
-            private static readonly string CertSuffix = "-full.crt";
-            private static readonly string KeySuffix = "-key.key";
-
-            private Dictionary<string, string> certsByDomain;
-            private Dictionary<string, string> keysByDomain;
-
-            public CertsGenerator()
+            var store = new Pkcs12Store();
+            string id;
+            try
             {
-                this.certsByDomain = new Dictionary<string, string>();
-                this.keysByDomain = new Dictionary<string, string>();
+                // protect `Pkcs12Store.Load()` from empty input,
+                // otherwise an empty file ('/dev/null' for example) will crash it with NullReferenceException
+                var fileBytes = File.ReadAllBytes(filename);
+                if (fileBytes.Length == 0)
+                {
+                    throw new IOException("file is empty");
+                }
+
+                var emptyPass = new char[0];
+                var fileStream = new MemoryStream(fileBytes);
+                store.Load(fileStream, emptyPass); // may throw IOException for invalid files
+
+                // after loading inspect the store contents
+                //
+                // messy code, because it the store object returns a non generic IEnumerable
+                var storeEntries = new List<string>();
+                var it = store.Aliases.GetEnumerator();
+                while (it.MoveNext())
+                {
+                    storeEntries.Add((string)it.Current);
+                }
+
+                if (storeEntries.Count != 1)
+                {
+                    throw new IOException("{} entries in Pkcs12Store - need 1", storeEntries.Count);
+                }
+                id = storeEntries[0];
+            }
+            catch (IOException e)
+            {
+                Program.LOGGER.Debug("failed to load pkcs12 from: {filename} ({err})", Path.GetFileName(filename), e.Message);
+                return;
             }
 
-            public void Add(string file)
+            var chain = store.GetCertificateChain(id);
+            var serverCert = store.GetCertificate(id).Certificate;
+            var privateKey = store.GetKey(id).Key;
+
+            var commonName = serverCert.SubjectDN.GetValueList(X509Name.CN)[0];
+
+            using (var outFile = new StreamWriter(dstDir + "/" + commonName + ".pem"))
             {
-                Dictionary<string, string> addTo;
-                if (file.EndsWith(KeySuffix))
+                var pemWriter = new PemWriter(outFile);
+                foreach (var chainCert in chain)
                 {
-                    addTo = this.keysByDomain;
+                    pemWriter.WriteObject(chainCert.Certificate);
                 }
-                else if (file.EndsWith(CertSuffix))
-                {
-                    addTo = this.certsByDomain;
-                }
-                else
-                {
-                    Program.LOGGER.Debug("ignoring file (unknown filename suffix): '{file}'", file);
-                    return;
-                }
-
-                var domain = Path.GetFileName(file).Replace(CertSuffix, string.Empty).Replace(KeySuffix, string.Empty);
-                addTo.Add(domain, file);
+                pemWriter.WriteObject(privateKey);
             }
-
-            public IEnumerable<Tuple<string, string>> GetCerts()
-            {
-                var domainList = this.certsByDomain.Keys.Union(this.keysByDomain.Keys);
-                foreach (var domain in domainList)
-                {
-                    var hasKey = this.keysByDomain.ContainsKey(domain);
-                    var hasCert = this.certsByDomain.ContainsKey(domain);
-                    if (!hasKey || !hasCert)
-                    {
-                        Program.LOGGER.Debug("missing files for domain: '{domain}' (hasKey: {} hasCert: {})", domain, hasKey, hasCert);
-                        continue;
-                    }
-
-                    var key = this.keysByDomain[domain];
-                    var cert = this.certsByDomain[domain];
-                    //var isValid = this.ValidateCert(cert) && this.ValidateKey(key) && this.ValidateMatch(cert, key);
-                    var isValid = this.ValidateCert(cert) && this.ValidateKey(key); // FIXME the match is not working with a chain
-                    if (!isValid)
-                    {
-                        continue;
-                    }
-
-                    var combined = File.ReadAllText(cert) + File.ReadAllText(key);
-                    yield return new Tuple<string, string>(domain, combined);
-                }
-            }
-
-            private bool ValidateCert(string certFile)
-            {
-                var msg = new StringWriter();
-                var code = Linux.Run(
-                                        cmdline: new[] { "openssl", "verify", certFile },
-                                        stdout: msg,
-                                        stderr: msg);
-                var isValid = code == 0;
-                if (!isValid)
-                {
-                    Program.LOGGER.Debug("invalid cert: '{certFile}' ('{msg}')", certFile, msg);
-                }
-
-                return isValid;
-            }
-
-            private bool ValidateKey(string keyFile)
-            {
-                var msg = new StringWriter();
-                var code = Linux.Run(
-                    cmdline: new[] { "openssl", "rsa", "-noout", "-in", keyFile },
-                    stdout: msg,
-                    stderr: msg);
-
-                var isValid = code == 0;
-                if (!isValid)
-                {
-                    Program.LOGGER.Debug("invalid key: '{keyFile}' ('{msg}')", keyFile, msg);
-                }
-
-                return isValid;
-            }
-
-            private bool ValidateMatch(string certFile, string keyFile)
-            {
-                var keyMod = new StringWriter();
-                var certMod = new StringWriter();
-
-                Linux.Run(cmdline: new[] { "openssl", "rsa", "-noout", "-modulus", "-in", keyFile }, exitCodes: new List<int>() { 0 }, stdout: keyMod);
-                Linux.Run(cmdline: new[] { "openssl", "x509", "-noout", "-modulus", "-in", certFile }, exitCodes: new List<int>() { 0 }, stdout: certMod);
-
-                var isValid = keyMod.ToString().Equals(certMod.ToString());
-                if (!isValid)
-                {
-                    Program.LOGGER.Fatal("key: {}", keyMod.ToString());
-                    Program.LOGGER.Fatal("crt: {}", certMod.ToString());
-                    Program.LOGGER.Debug("key does not match the certificate: '{keyFile}' '{certFile}'", keyFile, certFile);
-                }
-
-                return isValid;
-            }
+            Program.LOGGER.Debug("good conversion of pkcs12 to pem: {filename} ({domain})", Path.GetFileName(filename), commonName);
         }
     }
 }
