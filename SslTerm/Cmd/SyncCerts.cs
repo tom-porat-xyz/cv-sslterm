@@ -35,11 +35,13 @@ namespace SslTerm.Cmd
             cifsUrl = "//" + cifsUrl.TrimStart('/').TrimStart('\\');
             cifsUrl = cifsUrl.Replace('\\', '/');
 
+            var smbVersion = EnvInfo.Get().CifsVersion;
+
             var mountOptions = new List<string>()
             {
                 "credentials=" + credsFile,
                 "ro",
-                "vers=2.1",
+                "vers=" + smbVersion,
                 "file_mode=0400",
                 "dir_mode=0500",
                 "nounix",

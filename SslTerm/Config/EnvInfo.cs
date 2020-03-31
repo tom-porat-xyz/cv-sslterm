@@ -23,6 +23,9 @@ namespace SslTerm.Config
         [Var(defaultValue: "")]
         public string CifsDomain { get; set; }
 
+        [Var(defaultValue: "3")]
+        public string CifsVersion { get; set; }
+
         [Var]
         public string[] BackendServers { get; set; }
 
