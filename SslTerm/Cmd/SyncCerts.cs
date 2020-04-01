@@ -131,19 +131,29 @@ namespace SslTerm.Cmd
 
                 // after loading inspect the store contents
                 //
-                // messy code, because it the store object returns a non generic IEnumerable
-                var storeEntries = new List<string>();
-                var it = store.Aliases.GetEnumerator();
-                while (it.MoveNext())
+                // messy code, because it the store object returns a non generic IEnumerable.
+                // also,
+                // there may be multiple keys & certificates,
+                // we expect to find only 1 valid key.
+                var storeKeys = new List<string>();
+
+                var iterator = store.Aliases.GetEnumerator();
+                while (iterator.MoveNext())
                 {
-                    storeEntries.Add((string)it.Current);
+                    var alias = (string) iterator.Current;
+                    var keyForAlias = store.GetKey(alias);
+                    if (keyForAlias == null)
+                    {
+                        continue;
+                    }
+                    storeKeys.Add(alias);
                 }
 
-                if (storeEntries.Count != 1)
+                if (storeKeys.Count != 1)
                 {
-                    throw new IOException("{} entries in Pkcs12Store - need 1", storeEntries.Count);
+                    throw new IOException(string.Format("{0} out of {1} entries in the Pkcs12Store have a key associated, it should contain exactly 1 key", storeKeys.Count, store.Count));
                 }
-                id = storeEntries[0];
+                id = storeKeys[0];
             }
             catch (IOException e)
             {
