@@ -75,7 +75,7 @@ namespace SslTerm.Cmd
 
             // clean target directory - so removal from the share will take effect.
             // certs that are still valid will be re-created.
-            Linux.Run("rm", "-rf", SystemInfo.DirSyncCertsGen + "/*");
+            Linux.Run("find", SystemInfo.DirSyncCertsGen, "-type", "f", "-delete");
 
             // dirs are not supported, but if they exists,
             // log about it so it will be known without needing to check this source code.
