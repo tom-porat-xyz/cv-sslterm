@@ -29,6 +29,16 @@ namespace SslTerm.Config
         [Var]
         public string[] BackendServers { get; set; }
 
+        [Var(defaultValue: false)]
+        public bool BackendHttpCheck { get; set; }
+
+        [Var(defaultValue: new string[0])]
+        public string[] SslChallengeServers { get; set; }
+
+        [Var(defaultValue: false)]
+        public bool SslChallengeHttpCheck { get; set; }
+
+
         public static EnvInfo Get()
         {
             return loadedInstance;
