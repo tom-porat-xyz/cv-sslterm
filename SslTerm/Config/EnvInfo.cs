@@ -32,6 +32,9 @@ namespace SslTerm.Config
         [Var(defaultValue: false)]
         public bool BackendHttpCheck { get; set; }
 
+        [Var(defaultValue: false)]
+        public bool BackendStickySessions { get; set; }
+
         [Var(defaultValue: new string[0])]
         public string[] SslChallengeServers { get; set; }
 
