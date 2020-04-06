@@ -4,4 +4,4 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart={SystemInfo.ProgramBinPath} sync-certs
+ExecStart={Constants.ProgramBinPath} sync-certs

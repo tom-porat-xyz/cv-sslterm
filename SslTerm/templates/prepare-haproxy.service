@@ -1,10 +1,10 @@
 [Unit]
 Description=Prepare HAProxy for running
-Before={SystemInfo.UnitHaproxy}.service
+Before={Constants.UnitHaproxy}.service
 
 [Service]
 Type=oneshot
-ExecStart={SystemInfo.ProgramBinPath} prepare-haproxy
+ExecStart={Constants.ProgramBinPath} prepare-haproxy
 
 [Install]
-RequiredBy={SystemInfo.UnitHaproxy}.service
+RequiredBy={Constants.UnitHaproxy}.service
