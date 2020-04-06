@@ -26,7 +26,6 @@ namespace SslTerm
             return rootcmd.Invoke(args);
         }
 
-
         private static NLog.Logger logger;
         public static NLog.Logger LOGGER
         {
@@ -47,14 +46,13 @@ namespace SslTerm
                     for simplicity the logger name is not show,
                     this allows to use a single Logger for the entire using this static property.
                 */
-
-                var loggerTarget = new NLog.Targets.ColoredConsoleTarget();
-                loggerTarget.Layout = new NLog.Layouts.SimpleLayout("${message}");
+                var loggerTarget = new NLog.Targets.ColoredConsoleTarget() { EnableAnsiOutput = true };
+                loggerTarget.Layout = new NLog.Layouts.SimpleLayout("${message} ${exception:format=tostring}");
                 var loggerConfig = new NLog.Config.LoggingConfiguration();
                 loggerConfig.AddRuleForAllLevels(loggerTarget);
                 NLog.LogManager.Configuration = loggerConfig;
 
-                logger = NLog.LogManager.GetLogger("");
+                logger = NLog.LogManager.GetLogger(string.Empty);
                 return logger;
             }
         }
