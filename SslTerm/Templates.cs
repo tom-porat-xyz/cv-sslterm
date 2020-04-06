@@ -26,7 +26,7 @@ namespace SslTerm
             var variablesData = new
             {
                 SystemInfo = new SystemInfo(),
-                EnvInfo = EnvInfo.Get(),
+                EnvInfo = Options.Get(noInit: true),
             };
 
             var rendered = Smart.Format(template, variablesData);

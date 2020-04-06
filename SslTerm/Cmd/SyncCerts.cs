@@ -14,7 +14,7 @@ namespace SslTerm.Cmd
         public static void DoSyncCerts()
         {
             Linux.EnsureIsRoot();
-            EnvInfo.Load();
+            Options.Get();
 
             MountShare();
             CopyShareContents();
@@ -31,11 +31,11 @@ namespace SslTerm.Cmd
             File.WriteAllText(credsFile, Templates.RenderTemplate("cifs-credentials"));
 
             // normalize the UNC path for the mount to '//<mount>[/<paths>]'
-            var cifsUrl = EnvInfo.Get().CifsUrl;
+            var cifsUrl = Options.Get().CifsUrl;
             cifsUrl = "//" + cifsUrl.TrimStart('/').TrimStart('\\');
             cifsUrl = cifsUrl.Replace('\\', '/');
 
-            var smbVersion = EnvInfo.Get().CifsVersion;
+            var smbVersion = Options.Get().CifsVersion;
 
             var mountOptions = new List<string>()
             {

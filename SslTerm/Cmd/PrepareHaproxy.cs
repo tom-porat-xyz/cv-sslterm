@@ -7,7 +7,7 @@ namespace SslTerm.Cmd
     {
         public static void DoPrepare()
         {
-            EnvInfo.Load();
+            Options.Get();
             CreateDhParams();
             CreateDefaultCert();
             ConfigureHaproxy();
