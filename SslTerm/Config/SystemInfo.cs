@@ -1,6 +1,6 @@
 namespace SslTerm.Config
 {
-    internal class SystemInfo
+    internal class Constants
     {
         private static System.Reflection.AssemblyName program = typeof(Program).Assembly.GetName();
 

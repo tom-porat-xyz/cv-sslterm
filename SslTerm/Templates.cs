@@ -25,7 +25,7 @@ namespace SslTerm
 
             var variablesData = new
             {
-                SystemInfo = new SystemInfo(),
+                SystemInfo = new Constants(),
                 EnvInfo = Options.Get(noInit: true),
             };
 

@@ -18,17 +18,17 @@ namespace SslTerm.Cmd
         {
             var dirs = new[]
             {
-                SystemInfo.DirMountCifs,
-                SystemInfo.DirRoot,
+                Constants.DirMountCifs,
+                Constants.DirRoot,
 
-                SystemInfo.DirBin,
-                SystemInfo.DirHaproxyFiles,
-                SystemInfo.DirServices,
-                SystemInfo.DirSyncCerts,
+                Constants.DirBin,
+                Constants.DirHaproxyFiles,
+                Constants.DirServices,
+                Constants.DirSyncCerts,
 
-                SystemInfo.DirHaproxyCerts,
-                SystemInfo.DirSyncCertsCopy,
-                SystemInfo.DirSyncCertsGen,
+                Constants.DirHaproxyCerts,
+                Constants.DirSyncCertsCopy,
+                Constants.DirSyncCertsGen,
 
             };
             foreach (var d in dirs)
@@ -40,9 +40,9 @@ namespace SslTerm.Cmd
         private static void SetupBin()
         {
             var copyFrom = Linux.GetArgv0();
-            var copyTo = string.Format("{0}/{1}", SystemInfo.DirBin, SystemInfo.ProgramFileName);
+            var copyTo = string.Format("{0}/{1}", Constants.DirBin, Constants.ProgramFileName);
             Linux.Run("install", "-m", "755", copyFrom, copyTo);
-            Linux.Run("ln", "-f", "-s", copyTo, SystemInfo.ProgramBinPath);
+            Linux.Run("ln", "-f", "-s", copyTo, Constants.ProgramBinPath);
         }
 
         private static void SetupServices()
@@ -51,43 +51,43 @@ namespace SslTerm.Cmd
             {
                 new
                 {
-                    name = SystemInfo.UnitPrepareHaproxy + ".service",
+                    name = Constants.UnitPrepareHaproxy + ".service",
                     contents = Templates.RenderTemplate("prepare-haproxy.service"),
                 },
                 new
                 {
-                    name = SystemInfo.UnitSyncCerts + ".service",
+                    name = Constants.UnitSyncCerts + ".service",
                     contents = Templates.RenderTemplate("sync-certs.service"),
                 },
                 new
                 {
-                    name = SystemInfo.UnitSyncCerts + ".timer",
+                    name = Constants.UnitSyncCerts + ".timer",
                     contents = Templates.RenderTemplate("sync-certs.timer"),
                 },
             };
             foreach (var unit in unitFiles)
             {
-                string filename = SystemInfo.DirServices + "/" + unit.name;
+                string filename = Constants.DirServices + "/" + unit.name;
                 File.WriteAllText(filename, unit.contents);
                 Linux.Run("systemctl", "link", filename);
             }
 
             Linux.Run("systemctl", "daemon-reload");
-            Linux.Run("systemctl", "enable", SystemInfo.UnitPrepareHaproxy);
-            Linux.Run("systemctl", "enable", SystemInfo.UnitSyncCerts + ".timer");
+            Linux.Run("systemctl", "enable", Constants.UnitPrepareHaproxy);
+            Linux.Run("systemctl", "enable", Constants.UnitSyncCerts + ".timer");
         }
 
         private static void InstallPackages()
         {
-            Linux.Run("systemctl", "mask", SystemInfo.UnitHaproxy);
+            Linux.Run("systemctl", "mask", Constants.UnitHaproxy);
             Linux.Run("apt-get", "update", "-q");
             Linux.Run("apt-get", "install", "-y", "-q", "--no-install-recommends",
                       "cifs-utils",
                       "haproxy",
                       "haproxy-doc",
                       "openssl");
-            Linux.Run("systemctl", "unmask", SystemInfo.UnitHaproxy);
-            Linux.Run("systemctl", "enable", SystemInfo.UnitHaproxy);
+            Linux.Run("systemctl", "unmask", Constants.UnitHaproxy);
+            Linux.Run("systemctl", "enable", Constants.UnitHaproxy);
         }
     }
 }

@@ -19,7 +19,7 @@ namespace SslTerm.Config
             lazyGlobal = new Lazy<Options>(() =>
             {
                 return new OptionsLoader<Options>()
-                                .Load(new OptionsSources.JsonData(Config.SystemInfo.FileEnvInfoHardcoded))
+                                .Load(new OptionsSources.JsonData(Config.Constants.FileEnvInfoHardcoded))
                                 .Load(new OptionsSources.Env("SSLTERM"))
                                 .Build();
             });

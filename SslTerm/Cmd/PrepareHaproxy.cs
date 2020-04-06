@@ -16,7 +16,7 @@ namespace SslTerm.Cmd
         private static void ConfigureHaproxy()
         {
             File.WriteAllText(
-                SystemInfo.FileHaproxyConf,
+                Constants.FileHaproxyConf,
                 Templates.RenderTemplate("haproxy.cfg")
             );
             File.WriteAllText(
@@ -31,7 +31,7 @@ namespace SslTerm.Cmd
             // this function will generate it if needed.
             //
             // https://cbonte.github.io/haproxy-dconv/1.8/configuration.html#3.1-ssl-dh-param-file
-            var dhfile = SystemInfo.FileHaproxyDhParam;
+            var dhfile = Constants.FileHaproxyDhParam;
             if (!File.Exists(dhfile))
             {
                 Program.LOGGER.Warn("creating new DH parameters, it WILL take some time (~30-60 seconds)");
@@ -42,7 +42,7 @@ namespace SslTerm.Cmd
 
         private static void CreateDefaultCert()
         {
-            var crtfile = SystemInfo.FileHaproxyDefaultCert;
+            var crtfile = Constants.FileHaproxyDefaultCert;
             if (!File.Exists(crtfile))
             {
                 Program.LOGGER.Warn("creating new default certificate (self-signed)");
