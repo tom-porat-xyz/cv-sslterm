@@ -35,7 +35,7 @@ namespace SslTerm.Cmd
             if (!File.Exists(dhfile))
             {
                 Program.LOGGER.Warn("creating new DH parameters, it WILL take some time (~30-60 seconds)");
-                Linux.Run("openssl", "dhparam", "-out", dhfile, "2048");
+                Linux.Run.Execute("openssl", "dhparam", "-out", dhfile, "2048");
             }
             Program.LOGGER.Info("DH parameters: {dhfile}", dhfile);
         }
@@ -46,7 +46,7 @@ namespace SslTerm.Cmd
             if (!File.Exists(crtfile))
             {
                 Program.LOGGER.Warn("creating new default certificate (self-signed)");
-                Linux.Run(
+                Linux.Run.Execute(
                     "openssl", "req", "-x509",
                     "-days", "365",
                     "-subj", "/CN=' '",

@@ -13,7 +13,7 @@ namespace SslTerm.Cmd
     {
         public static void DoSyncCerts()
         {
-            Linux.EnsureIsRoot();
+            Linux.RootCheck.ThrowIfNotRoot();
             Options.Get();
 
             MountShare();
@@ -27,7 +27,7 @@ namespace SslTerm.Cmd
             var mountPoint = Constants.DirMountCifs;
             var credsFile = Constants.FileCifsCreds;
 
-            Linux.Run("install", "-m", "400", "/dev/null", credsFile);
+            Linux.Run.Execute("install", "-m", "400", "/dev/null", credsFile);
             File.WriteAllText(credsFile, Templates.RenderTemplate("cifs-credentials"));
 
             // normalize the UNC path for the mount to '//<mount>[/<paths>]'
@@ -47,11 +47,14 @@ namespace SslTerm.Cmd
                 "nounix",
             };
 
-            Linux.Run(
-                cmdline: new[] { "umount", "-l", Constants.DirMountCifs },
-                exitCodes: new List<int>() { 0, 32 });
+            Linux.Run.Execute(
+                (run) =>
+                {
+                    run.ExitCodes = new List<int>() { 0, 32 };
+                    run.Cmdline = new[] { "umount", "-l", Constants.DirMountCifs };
+                });
 
-            Linux.Run(
+            Linux.Run.Execute(
                 "mount.cifs",
                 "-o",
                 string.Join(",", mountOptions),
@@ -61,7 +64,7 @@ namespace SslTerm.Cmd
 
         private static void CopyShareContents()
         {
-            Linux.Run(
+            Linux.Run.Execute(
                 "rsync",
                 "--archive",
                 "--delete",
@@ -75,7 +78,7 @@ namespace SslTerm.Cmd
 
             // clean target directory - so removal from the share will take effect.
             // certs that are still valid will be re-created.
-            Linux.Run("find", Constants.DirSyncCertsGen, "-type", "f", "-delete");
+            Linux.Run.Execute("find", Constants.DirSyncCertsGen, "-type", "f", "-delete");
 
             // dirs are not supported, but if they exists,
             // log about it so it will be known without needing to check this source code.
@@ -107,8 +110,8 @@ namespace SslTerm.Cmd
 
         private static void UpdateHaproxy()
         {
-            Linux.Run("rsync", "-a", "--delete", Constants.DirSyncCertsGen + "/", Constants.DirHaproxyCerts);
-            Linux.Run("systemctl", "reload", Constants.UnitHaproxy);
+            Linux.Run.Execute("rsync", "-a", "--delete", Constants.DirSyncCertsGen + "/", Constants.DirHaproxyCerts);
+            Linux.Run.Execute("systemctl", "reload", Constants.UnitHaproxy);
         }
 
         private static void ProcessCertificate(string filename, string dstDir)

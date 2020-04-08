@@ -7,7 +7,7 @@ namespace SslTerm.Cmd
     {
         public static void DoInstall()
         {
-            Linux.EnsureIsRoot();
+            Linux.RootCheck.ThrowIfNotRoot();
             MakeDirs();
             SetupBin();
             SetupServices();
@@ -33,16 +33,16 @@ namespace SslTerm.Cmd
             };
             foreach (var d in dirs)
             {
-                Linux.Run("install", "-d", d);
+                Linux.Run.Execute("install", "-d", d);
             }
         }
 
         private static void SetupBin()
         {
-            var copyFrom = Linux.GetArgv0();
+            var copyFrom = Linux.Argv0.Get();
             var copyTo = string.Format("{0}/{1}", Constants.DirBin, Constants.ProgramFileName);
-            Linux.Run("install", "-m", "755", copyFrom, copyTo);
-            Linux.Run("ln", "-f", "-s", copyTo, Constants.ProgramBinPath);
+            Linux.Run.Execute("install", "-m", "755", copyFrom, copyTo);
+            Linux.Run.Execute("ln", "-f", "-s", copyTo, Constants.ProgramBinPath);
         }
 
         private static void SetupServices()
@@ -69,25 +69,25 @@ namespace SslTerm.Cmd
             {
                 string filename = Constants.DirServices + "/" + unit.name;
                 File.WriteAllText(filename, unit.contents);
-                Linux.Run("systemctl", "link", filename);
+                Linux.Run.Execute("systemctl", "link", filename);
             }
 
-            Linux.Run("systemctl", "daemon-reload");
-            Linux.Run("systemctl", "enable", Constants.UnitPrepareHaproxy);
-            Linux.Run("systemctl", "enable", Constants.UnitSyncCerts + ".timer");
+            Linux.Run.Execute("systemctl", "daemon-reload");
+            Linux.Run.Execute("systemctl", "enable", Constants.UnitPrepareHaproxy);
+            Linux.Run.Execute("systemctl", "enable", Constants.UnitSyncCerts + ".timer");
         }
 
         private static void InstallPackages()
         {
-            Linux.Run("systemctl", "mask", Constants.UnitHaproxy);
-            Linux.Run("apt-get", "update", "-q");
-            Linux.Run("apt-get", "install", "-y", "-q", "--no-install-recommends",
+            Linux.Run.Execute("systemctl", "mask", Constants.UnitHaproxy);
+            Linux.Run.Execute("apt-get", "update", "-q");
+            Linux.Run.Execute("apt-get", "install", "-y", "-q", "--no-install-recommends",
                       "cifs-utils",
                       "haproxy",
                       "haproxy-doc",
                       "openssl");
-            Linux.Run("systemctl", "unmask", Constants.UnitHaproxy);
-            Linux.Run("systemctl", "enable", Constants.UnitHaproxy);
+            Linux.Run.Execute("systemctl", "unmask", Constants.UnitHaproxy);
+            Linux.Run.Execute("systemctl", "enable", Constants.UnitHaproxy);
         }
     }
 }
