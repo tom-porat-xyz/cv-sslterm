@@ -202,6 +202,9 @@ namespace SslTerm
 
                 var result = Subprocess(cmdline, this.Stdout, this.Stderr);
 
+                this.Stdout.Flush();
+                this.Stderr.Flush();
+
                 var code = result.ExitCode;
                 if (this.ExitCodes == null || this.ExitCodes.Count == 0 || this.ExitCodes.Contains(code))
                 {
@@ -239,14 +242,31 @@ namespace SslTerm
                 {
                     if (c.Equals('\n'))
                     {
-                        Program.LOGGER.Log(this.loglevel, "\t" + new string(this.buffer));
-                        Array.Clear(this.buffer, 0, this.idx);
-                        this.idx = 0;
+                        this.Flush();
+                        return;
                     }
-                    else
+
+                    if (this.idx == this.buffer.Length)
                     {
-                        this.buffer[this.idx++] = c;
+                        this.Flush();
                     }
+
+                    this.buffer[this.idx++] = c;
+                }
+
+                public override void Flush()
+                {
+                    if (this.idx == 0)
+                    {
+                        return;
+                    }
+
+                    var line = "\t" + new string(this.buffer, 0, this.idx);
+
+                    Program.LOGGER.Log(this.loglevel, line);
+
+                    Array.Clear(this.buffer, 0, this.idx);
+                    this.idx = 0;
                 }
             }
         }
