@@ -20,6 +20,10 @@
     <EmbeddedResource Include="templates\**" />
   </ItemGroup>
 
+  <!-- Finetune StyleCop.Analyzers -->
+  <PropertyGroup>
+    <NoWarn>SA1633</NoWarn>
+  </PropertyGroup>
 
   <!-- Packages (managed by `dotnet add/remove package`)-->
   <ItemGroup>
