@@ -44,8 +44,9 @@ namespace SslTerm.Cmd
             get
             {
                 var cmd = new Command("sync-certs");
+                cmd.AddOption(new Option<bool>("--no-mount", "skip cifs mount"));
                 cmd.Description = "Copy certificates from the share, feed them to HAProxy";
-                cmd.Handler = CommandHandler.Create(RunCommand);
+                cmd.Handler = CommandHandler.Create<bool>(RunCommand);
                 return cmd;
             }
         }
@@ -53,12 +54,17 @@ namespace SslTerm.Cmd
         /// <summary>
         /// Run this command.
         /// </summary>
-        public static void RunCommand()
+        /// <param name="noMount">skip calling `mount.cifs` command.</param>
+        public static void RunCommand(bool noMount = false)
         {
             Linux.RootCheck.ThrowIfNotRoot();
             Options.Get();
 
-            MountShare();
+            if (!noMount)
+            {
+                MountShare();
+            }
+
             CopyShareContents();
             GenerateLocalCerts();
             UpdateHaproxy();
