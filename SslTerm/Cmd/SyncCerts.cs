@@ -2,6 +2,8 @@ namespace SslTerm.Cmd
 {
     using System;
     using System.Collections.Generic;
+    using System.CommandLine;
+    using System.CommandLine.Invocation;
     using System.IO;
     using System.Linq;
     using Org.BouncyCastle.Asn1.X509;
@@ -9,9 +11,49 @@ namespace SslTerm.Cmd
     using Org.BouncyCastle.Pkcs;
     using SslTerm.Config;
 
+    /// <summary>
+    /// SyncCerts command.
+    ///
+    /// This command should run on the host on a regular interval,
+    /// it will:
+    /// * Mount a CIFS share that is expected to hold certificates.
+    /// * Copy the share contents to a local directory.
+    /// * Parse all the certificate files and convert them to a single PEM file.
+    /// * Copy certs to HAProxy's certificates folder.
+    /// * Reload HAProxy so it will pick up changes.
+    ///
+    /// HAProxy requires each domain to be a single PEM file, with the key and cert chain concatenated.
+    ///
+    /// HAProxy will not ignore invalid files, instead it will crash,
+    /// to counter this, when the sync process finds invalid input, it will log it and continue.
+    ///
+    /// Sync supports PKCS12 certificates ('.p12'/'.pfx' files),
+    /// with a single RSA key,
+    /// a certificate signed by this key (this is the domain to serve),
+    /// any intermediate certificates.
+    ///
+    /// Input is matched based on the file contents!! Doesn't matter what the file name/extension is.
+    /// </summary>
     public static class SyncCerts
     {
-        public static void DoSyncCerts()
+        /// <summary>
+        /// Gets the CLI library object for running this command.
+        /// </summary>
+        public static Command Cmd
+        {
+            get
+            {
+                var cmd = new Command("sync-certs");
+                cmd.Description = "Copy certificates from the share, feed them to HAProxy";
+                cmd.Handler = CommandHandler.Create(RunCommand);
+                return cmd;
+            }
+        }
+
+        /// <summary>
+        /// Run this command.
+        /// </summary>
+        public static void RunCommand()
         {
             Linux.RootCheck.ThrowIfNotRoot();
             Options.Get();
@@ -93,7 +135,8 @@ namespace SslTerm.Cmd
             var files = Directory.EnumerateFiles(Constants.DirSyncCertsCopy);
             foreach (var f in files)
             {
-                try // FIXME - this needs to be handled inside ProcessCertificate()
+                // FIXME - this needs to be handled inside ProcessCertificate()
+                try
                 {
                     ProcessCertificate(f, Constants.DirSyncCertsGen);
                 }
@@ -101,7 +144,6 @@ namespace SslTerm.Cmd
                 {
                     Program.LOGGER.Debug("file {} crashed ProcessCertificate(): {}", f, e);
                 }
-
             }
 
             var validCount = Directory.EnumerateFiles(Constants.DirSyncCertsGen).Count();
@@ -143,12 +185,13 @@ namespace SslTerm.Cmd
                 var iterator = store.Aliases.GetEnumerator();
                 while (iterator.MoveNext())
                 {
-                    var alias = (string) iterator.Current;
+                    var alias = (string)iterator.Current;
                     var keyForAlias = store.GetKey(alias);
                     if (keyForAlias == null)
                     {
                         continue;
                     }
+
                     storeKeys.Add(alias);
                 }
 
@@ -156,6 +199,7 @@ namespace SslTerm.Cmd
                 {
                     throw new IOException(string.Format("{0} out of {1} entries in the Pkcs12Store have a key associated, it should contain exactly 1 key", storeKeys.Count, store.Count));
                 }
+
                 id = storeKeys[0];
             }
             catch (IOException e)
@@ -177,8 +221,10 @@ namespace SslTerm.Cmd
                 {
                     pemWriter.WriteObject(chainCert.Certificate);
                 }
+
                 pemWriter.WriteObject(privateKey);
             }
+
             Program.LOGGER.Debug("good conversion of pkcs12 to pem: {filename} ({domain})", Path.GetFileName(filename), commonName);
         }
     }

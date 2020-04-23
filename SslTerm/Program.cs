@@ -1,125 +1,106 @@
-﻿
-
-/*
-    Entrypoint for the application.
-
-    - sets up global logging to print logs to console.
-
-    - builds a CLI with subcommands,
-      subcommands are manually mapped to static functions on the various SslTerm.Cmd classes.
-
-    - runs the command returns an exit code
-*/
-namespace SslTerm
+﻿namespace SslTerm
 {
-    using System;
-    using System.Collections.Generic;
     using System.CommandLine;
-    using System.CommandLine.Invocation;
+    using System.CommandLine.Builder;
+    using System.CommandLine.Help;
+    using System.CommandLine.Parsing;
     using SslTerm.Cmd;
 
+    /// <summary>
+    /// Holds the entrypoint + logic for building the CLI and global logger.
+    /// </summary>
     public class Program
     {
+        /// <summary>
+        /// A simple NLOG global logger, use it for logging.
+        /// </summary>
+        public static readonly NLog.Logger LOGGER;
+
+        static Program()
+        {
+            LOGGER = InitLogger();
+        }
+
+        /// <summary>
+        /// Entrypoint for this CLI application.
+        /// </summary>
+        /// <param name="args">args.</param>
+        /// <returns>
+        /// System exit code.
+        /// </returns>
         public static int Main(string[] args)
         {
-            var rootcmd = buildCli();
-            return rootcmd.Invoke(args);
+            return BuildCli().Build().Invoke(args);
         }
 
-        private static NLog.Logger logger;
-        public static NLog.Logger LOGGER
+        private static CommandLineBuilder BuildCli()
         {
-            get
-            {
-                if (logger != null)
+            var root = new RootCommand();
+            root.Name = "sslterm";
+            root.Description = "Manages an installation of HAProxy for SSL termination";
+
+            root.AddCommand(Install.Cmd);
+            root.AddCommand(PrepareHaproxy.Cmd);
+            root.AddCommand(SyncCerts.Cmd);
+
+            var builder = new CommandLineBuilder(root)
+                .UseDefaults()
+                .UseHelpBuilder((ctx) =>
                 {
-                    return logger;
-                }
+                    return new CustomHelp(ctx.Console);
+                })
+                .UseExceptionHandler((e, ctx) =>
+                {
+                    LOGGER.Fatal(e.GetBaseException());
+                    ctx.ResultCode = 1;
+                });
 
-                /*
-                    apply global configuration to NLog lib.
-
-                    print to console,
-                    it will be captured by the system, so timestamps and program name will be added there,
-                    no need to put it here.
-
-                    for simplicity the logger name is not show,
-                    this allows to use a single Logger for the entire using this static property.
-                */
-                var loggerTarget = new NLog.Targets.ColoredConsoleTarget() { EnableAnsiOutput = true };
-                loggerTarget.Layout = new NLog.Layouts.SimpleLayout("${message} ${exception:format=tostring}");
-                var loggerConfig = new NLog.Config.LoggingConfiguration();
-                loggerConfig.AddRuleForAllLevels(loggerTarget);
-                NLog.LogManager.Configuration = loggerConfig;
-
-                logger = NLog.LogManager.GetLogger(string.Empty);
-                return logger;
-            }
+            return builder;
         }
 
-        private static RootCommand buildCli()
+        /// <summary>
+        /// Apply global configuration to NLog lib.
+        ///
+        /// Just dump the message to the console,
+        /// when running as systemd service, app name/timestamps/etc will be added automatically.
+        /// </summary>
+        private static NLog.Logger InitLogger()
         {
-            var rootcmd = new RootCommand()
-            {
-                new Option<bool>(
-                    new[] { "-q", "--quiet" },
-                    getDefaultValue: () => false,
-                    description: "Reduce log output"
-                ),
-                new Command(
-                    "install",
-                    "Install HAProxy and this program on the current machine"
-                )
-                {
-                },
-                new Command(
-                    "sync-certs",
-                    "Copy certificates from the share, feed them to HAProxy"
-                )
-                {
-                },
-                new Command(
-                    "prepare-haproxy",
-                    "Generate HAProxy config and run validations"
-                )
-                {
-                },
-            };
-            rootcmd.Description = @"
-                Wraps HAProxy to provide a SSL termination service.
-            ";
+            var loggerTarget = new NLog.Targets.ColoredConsoleTarget() { EnableAnsiOutput = true };
+            loggerTarget.Layout = new NLog.Layouts.SimpleLayout("${message} ${exception:format=tostring}");
+            var loggerConfig = new NLog.Config.LoggingConfiguration();
+            loggerConfig.AddRuleForAllLevels(loggerTarget);
+            NLog.LogManager.Configuration = loggerConfig;
 
-            var commandHandlers = new Dictionary<string, Action> {
-                { "install", Install.DoInstall },
-                { "sync-certs", SyncCerts.DoSyncCerts },
-                { "prepare-haproxy", PrepareHaproxy.DoPrepare },
+            var logger = NLog.LogManager.GetLogger(string.Empty);
+            return logger;
+        }
 
-            };
-            foreach (var cmdName in commandHandlers.Keys)
+        /// <summary>
+        /// Subclass it from System.Commandline lib, so we could add more information to the help.
+        /// </summary>
+        internal class CustomHelp : HelpBuilder
+        {
+            /// <summary>
+            /// Initializes a new instance of the <see cref="CustomHelp"/> class.
+            /// </summary>
+            /// <param name="console">console.</param>
+            /// <param name="columnGutter">columnGutter.</param>
+            /// <param name="indentationSize">indentationSize.</param>
+            /// <param name="maxWidth">maxWidth.</param>
+            public CustomHelp(IConsole console, int? columnGutter = null, int? indentationSize = null, int? maxWidth = null)
+                : base(console, columnGutter, indentationSize, maxWidth)
             {
-                var cmdObj = (Command)rootcmd.Children[cmdName];
-                cmdObj.Handler = RunCommand(commandHandlers[cmdName]);
             }
 
-            return rootcmd;
-        }
-
-        private static ICommandHandler RunCommand(Action cmd)
-        {
-            Func<int> run = () =>
+            /// <inheritdoc />
+            public override void Write(ICommand command)
             {
-                try
-                {
-                    cmd.Invoke();
-                    return 0;
-                }
-                catch (System.Exception e)
-                {
-                    Program.LOGGER.Fatal(e);
-                    return 1;
-                }
-            };
-            return CommandHandler.Create(run);
+                base.Write(command);
+
+                // this.Console.Out.Write("\n");
+                // this.Console.Out.Write(OptionsLoader<Options>.Describe());
+            }
         }
     }
 }

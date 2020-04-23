@@ -1,11 +1,41 @@
 namespace SslTerm.Cmd
 {
+    using System.CommandLine;
+    using System.CommandLine.Invocation;
     using System.IO;
     using SslTerm.Config;
 
+    /// <summary>
+    /// PrepareHaproxy command.
+    ///
+    /// It should run at least once before HAProxy is started.
+    ///
+    /// Generates a new config for HAProxy,
+    /// the configuration is intended for SSL termination, and it has some knobs to adjust it.
+    ///
+    /// The configuration is placed in a new file ('/etc/haproxy/haproxy.cfg' remains unchanged),
+    /// use '/etc/default/haproxy' to point HAProxy's systemd service to the custom config file.
+    /// </summary>
     public static class PrepareHaproxy
     {
-        public static void DoPrepare()
+        /// <summary>
+        /// Gets the CLI library object for running this command.
+        /// </summary>
+        public static Command Cmd
+        {
+            get
+            {
+                var cmd = new Command("prepare-haproxy");
+                cmd.Description = "Generate configuration for HAProxy";
+                cmd.Handler = CommandHandler.Create(RunCommand);
+                return cmd;
+            }
+        }
+
+        /// <summary>
+        /// Run this command.
+        /// </summary>
+        public static void RunCommand()
         {
             Options.Get();
             CreateDhParams();
@@ -17,12 +47,10 @@ namespace SslTerm.Cmd
         {
             File.WriteAllText(
                 Constants.FileHaproxyConf,
-                Templates.RenderTemplate("haproxy.cfg")
-            );
+                Templates.RenderTemplate("haproxy.cfg"));
             File.WriteAllText(
                 "/etc/default/haproxy",
-                Templates.RenderTemplate("etc-default-haproxy")
-            );
+                Templates.RenderTemplate("etc-default-haproxy"));
         }
 
         private static void CreateDhParams()
@@ -37,6 +65,7 @@ namespace SslTerm.Cmd
                 Program.LOGGER.Warn("creating new DH parameters, it WILL take some time (~30-60 seconds)");
                 Linux.Run.Execute("openssl", "dhparam", "-out", dhfile, "2048");
             }
+
             Program.LOGGER.Info("DH parameters: {dhfile}", dhfile);
         }
 
@@ -52,9 +81,9 @@ namespace SslTerm.Cmd
                     "-subj", "/CN=' '",
                     "-newkey", "rsa:2048", "-nodes",
                     "-keyout", crtfile,
-                    "-out", crtfile
-                );
+                    "-out", crtfile);
             }
+
             Program.LOGGER.Info("default certificate: {crtfile}", crtfile);
         }
     }
