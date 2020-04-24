@@ -9,4 +9,4 @@
 # Add extra flags here, see haproxy(1) for a few options
 #EXTRAOPTS="-de -m 16"
 
-CONFIG="{Constants.FileHaproxyConf}"
+CONFIG="{Files.HaproxyConfig}"

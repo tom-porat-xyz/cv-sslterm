@@ -72,11 +72,13 @@ namespace SslTerm.Cmd
 
         private static void MountShare()
         {
-            var mountPoint = Constants.DirMountCifs;
-            var credsFile = Constants.FileCifsCreds;
+            var mountPoint = Constants.Paths.Folders.MountPoint;
+            var credsFile = Constants.Paths.Files.SyncCertsCifsCreds;
 
-            Linux.Run.Execute("install", "-m", "400", "/dev/null", credsFile);
-            File.WriteAllText(credsFile, Templates.RenderTemplate("cifs-credentials"));
+            File.WriteAllText(
+                credsFile.Path,
+                Templates.RenderTemplate("cifs-credentials"));
+            credsFile.FixPermissions();
 
             // normalize the UNC path for the mount to '//<mount>[/<paths>]'
             var cifsUrl = Options.Get().CifsUrl;
@@ -99,7 +101,7 @@ namespace SslTerm.Cmd
                 (run) =>
                 {
                     run.ExitCodes = new List<int>() { 0, 32 };
-                    run.Cmdline = new[] { "umount", "-l", Constants.DirMountCifs };
+                    run.Cmdline = new[] { "umount", "-l", mountPoint.Path };
                 });
 
             Linux.Run.Execute(
@@ -107,7 +109,7 @@ namespace SslTerm.Cmd
                 "-o",
                 string.Join(",", mountOptions),
                 cifsUrl,
-                Constants.DirMountCifs);
+                mountPoint.Path);
         }
 
         private static void CopyShareContents()
@@ -116,8 +118,8 @@ namespace SslTerm.Cmd
                 "rsync",
                 "--archive",
                 "--delete",
-                Constants.DirMountCifs + "/",
-                Constants.DirSyncCertsCopy);
+                Constants.Paths.Folders.MountPoint + "/",
+                Constants.Paths.Folders.SyncCertsDataLocal.Path);
         }
 
         private static void GenerateLocalCerts()
@@ -126,11 +128,11 @@ namespace SslTerm.Cmd
 
             // clean target directory - so removal from the share will take effect.
             // certs that are still valid will be re-created.
-            Linux.Run.Execute("find", Constants.DirSyncCertsGen, "-type", "f", "-delete");
+            Linux.Run.Execute("find", Constants.Paths.Folders.SyncCertsDataGen.Path, "-type", "f", "-delete");
 
             // dirs are not supported, but if they exists,
             // log about it so it will be known without needing to check this source code.
-            var dirs = Directory.EnumerateDirectories(Constants.DirSyncCertsCopy);
+            var dirs = Directory.EnumerateDirectories(Constants.Paths.Folders.SyncCertsDataLocal.Path);
             foreach (var d in dirs)
             {
                 Program.LOGGER.Debug("ignoring directory (recursive processing not supported): '{dir}'", d);
@@ -138,13 +140,13 @@ namespace SslTerm.Cmd
 
             // read all the files in the local copy of the share,
             // in the end it will spit out normalized key+cert files, if the cert is valid.
-            var files = Directory.EnumerateFiles(Constants.DirSyncCertsCopy);
+            var files = Directory.EnumerateFiles(Constants.Paths.Folders.SyncCertsDataLocal.Path);
             foreach (var f in files)
             {
                 // FIXME - this needs to be handled inside ProcessCertificate()
                 try
                 {
-                    ProcessCertificate(f, Constants.DirSyncCertsGen);
+                    ProcessCertificate(f, Constants.Paths.Folders.SyncCertsDataGen.Path);
                 }
                 catch (Exception e)
                 {
@@ -152,14 +154,14 @@ namespace SslTerm.Cmd
                 }
             }
 
-            var validCount = Directory.EnumerateFiles(Constants.DirSyncCertsGen).Count();
+            var validCount = Directory.EnumerateFiles(Constants.Paths.Folders.SyncCertsDataGen.Path).Count();
             Program.LOGGER.Info("finished generating certificates, #sharefiles: {} #validcerts: {}", files.Count(), validCount);
         }
 
         private static void UpdateHaproxy()
         {
-            Linux.Run.Execute("rsync", "-a", "--delete", Constants.DirSyncCertsGen + "/", Constants.DirHaproxyCerts);
-            Linux.Run.Execute("systemctl", "reload", Constants.UnitHaproxy);
+            Linux.Run.Execute("rsync", "-a", "--delete", Constants.Paths.Folders.SyncCertsDataGen.Path + "/", Constants.Paths.Folders.HaproxyDataCerts.Path);
+            Linux.Run.Execute("systemctl", "reload", Constants.SystemdUnits.Haproxy);
         }
 
         private static void ProcessCertificate(string filename, string dstDir)

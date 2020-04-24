@@ -19,10 +19,19 @@ namespace SslTerm.Config
             lazyGlobal = new Lazy<Options>(() =>
             {
                 return new OptionsLoader<Options>()
-                                .Load(new OptionsSources.JsonData(Config.Constants.FileEnvInfoHardcoded))
-                                .Load(new OptionsSources.Env("SSLTERM"))
+                                .Load(new OptionsSources.JsonData(Constants.Paths.Files.OptionsJson.Path))
+                                .Load(new OptionsSources.Env(EnvPrefix))
                                 .Build();
             });
+        }
+
+        /// <summary>
+        /// Gets a prefix string for environment variables loading, to ensure there are no collisions
+        /// with other system environment variables.
+        /// </summary>
+        public static string EnvPrefix
+        {
+            get { return "SSLTERM"; }
         }
 
         /* ~~~~~ Start Options Declarations ~~~~~ */

@@ -44,7 +44,11 @@ namespace SslTerm
              */
             var variablesData = new
             {
-                Constants = new Constants(),
+                Files = new Constants.Paths.Files(),
+                Folders = new Constants.Paths.Folders(),
+                ProgramNames = new Constants.ProgramNames(),
+                SystemdUnits = new Constants.SystemdUnits(),
+
                 Options = Options.Get(noInit: true),
             };
 

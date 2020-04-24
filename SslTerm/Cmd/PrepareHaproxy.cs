@@ -45,9 +45,12 @@ namespace SslTerm.Cmd
 
         private static void ConfigureHaproxy()
         {
+            var cfgfile = Constants.Paths.Files.HaproxyConfig;
             File.WriteAllText(
-                Constants.FileHaproxyConf,
+                cfgfile.Path,
                 Templates.RenderTemplate("haproxy.cfg"));
+            cfgfile.FixPermissions();
+
             File.WriteAllText(
                 "/etc/default/haproxy",
                 Templates.RenderTemplate("etc-default-haproxy"));
@@ -59,20 +62,22 @@ namespace SslTerm.Cmd
             // this function will generate it if needed.
             //
             // https://cbonte.github.io/haproxy-dconv/1.8/configuration.html#3.1-ssl-dh-param-file
-            var dhfile = Constants.FileHaproxyDhParam;
-            if (!File.Exists(dhfile))
+            var dhfile = Constants.Paths.Files.HaproxyDhParams;
+            if (!File.Exists(dhfile.Path))
             {
                 Program.LOGGER.Warn("creating new DH parameters, it WILL take some time (~30-60 seconds)");
-                Linux.Run.Execute("openssl", "dhparam", "-out", dhfile, "2048");
+                Linux.Run.Execute("openssl", "dhparam", "-out", dhfile.Path, "2048");
             }
+
+            dhfile.FixPermissions();
 
             Program.LOGGER.Info("DH parameters: {dhfile}", dhfile);
         }
 
         private static void CreateDefaultCert()
         {
-            var crtfile = Constants.FileHaproxyDefaultCert;
-            if (!File.Exists(crtfile))
+            var crtfile = Constants.Paths.Files.HaproxyDefaultCert;
+            if (!File.Exists(crtfile.Path))
             {
                 Program.LOGGER.Warn("creating new default certificate (self-signed)");
                 Linux.Run.Execute(
@@ -80,10 +85,11 @@ namespace SslTerm.Cmd
                     "-days", "365",
                     "-subj", "/CN=' '",
                     "-newkey", "rsa:2048", "-nodes",
-                    "-keyout", crtfile,
-                    "-out", crtfile);
+                    "-keyout", crtfile.Path,
+                    "-out", crtfile.Path);
             }
 
+            crtfile.FixPermissions();
             Program.LOGGER.Info("default certificate: {crtfile}", crtfile);
         }
     }
