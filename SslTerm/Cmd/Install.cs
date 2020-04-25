@@ -130,6 +130,17 @@ namespace SslTerm.Cmd
                 "openssl",
             };
             var installCmd = new[] { "apt-get", "install", "-y", "-q", "--no-install-recommends" };
+            var checkCmd = new[] { "dpkg", "-l" }.Concat(pkgList).ToArray();
+
+            var dpkgRes = Linux.Run.Execute((run) =>
+            {
+                run.Cmdline = checkCmd;
+                run.ExitCodes = null;
+            });
+            if (dpkgRes == 0)
+            {
+                return;
+            }
 
             Linux.Run.Execute("systemctl", "mask", Constants.SystemdUnits.Haproxy);
             Linux.Run.Execute("apt-get", "update", "-q");
