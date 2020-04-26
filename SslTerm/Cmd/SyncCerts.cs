@@ -6,10 +6,8 @@ namespace SslTerm.Cmd
     using System.CommandLine.Invocation;
     using System.IO;
     using System.Linq;
-    using Org.BouncyCastle.Asn1.X509;
-    using Org.BouncyCastle.OpenSsl;
-    using Org.BouncyCastle.Pkcs;
     using SslTerm.Config;
+    using SslTerm.Util;
 
     /// <summary>
     /// SyncCerts command.
@@ -117,123 +115,104 @@ namespace SslTerm.Cmd
             Linux.Run.Execute(
                 "rsync",
                 "--archive",
+                "--chown=root:sudo",
+                "--chmod=D750,F600",
                 "--delete",
                 Constants.Paths.Folders.MountPoint + "/",
                 Constants.Paths.Folders.SyncCertsDataLocal.Path);
         }
 
-        private static void GenerateLocalCerts()
-        {
-            Program.LOGGER.Info("generating certificates");
-
-            // clean target directory - so removal from the share will take effect.
-            // certs that are still valid will be re-created.
-            Linux.Run.Execute("find", Constants.Paths.Folders.SyncCertsDataGen.Path, "-type", "f", "-delete");
-
-            // dirs are not supported, but if they exists,
-            // log about it so it will be known without needing to check this source code.
-            var dirs = Directory.EnumerateDirectories(Constants.Paths.Folders.SyncCertsDataLocal.Path);
-            foreach (var d in dirs)
-            {
-                Program.LOGGER.Debug("ignoring directory (recursive processing not supported): '{dir}'", d);
-            }
-
-            // read all the files in the local copy of the share,
-            // in the end it will spit out normalized key+cert files, if the cert is valid.
-            var files = Directory.EnumerateFiles(Constants.Paths.Folders.SyncCertsDataLocal.Path);
-            foreach (var f in files)
-            {
-                // FIXME - this needs to be handled inside ProcessCertificate()
-                try
-                {
-                    ProcessCertificate(f, Constants.Paths.Folders.SyncCertsDataGen.Path);
-                }
-                catch (Exception e)
-                {
-                    Program.LOGGER.Debug("file {} crashed ProcessCertificate(): {}", f, e);
-                }
-            }
-
-            var validCount = Directory.EnumerateFiles(Constants.Paths.Folders.SyncCertsDataGen.Path).Count();
-            Program.LOGGER.Info("finished generating certificates, #sharefiles: {} #validcerts: {}", files.Count(), validCount);
-        }
-
         private static void UpdateHaproxy()
         {
-            Linux.Run.Execute("rsync", "-a", "--delete", Constants.Paths.Folders.SyncCertsDataGen.Path + "/", Constants.Paths.Folders.HaproxyDataCerts.Path);
+            Linux.Run.Execute(
+                "rsync",
+                "--archive",
+                "--chown=root:sudo",
+                "--chmod=D750,F600",
+                "--delete",
+                Constants.Paths.Folders.SyncCertsDataGen.Path + "/",
+                Constants.Paths.Folders.HaproxyDataCerts.Path);
             Linux.Run.Execute("systemctl", "reload", Constants.SystemdUnits.Haproxy);
         }
 
-        private static void ProcessCertificate(string filename, string dstDir)
+        private static void GenerateLocalCerts()
         {
-            var store = new Pkcs12Store();
-            string id;
+            Program.LOGGER.Info("generating certificates");
+            var sourceFolder = Constants.Paths.Folders.SyncCertsDataLocal.Path;
+            var destFolder = Constants.Paths.Folders.SyncCertsDataGen.Path;
+
+            /* clean target directory - so removal from the share will take effect.
+                we are re-processing all the certificates anyways...
+             */
+            Linux.Run.Execute("find", destFolder, "-type", "f", "-delete");
+
+            var dirs = Directory.EnumerateDirectories(sourceFolder);
+            var files = Directory.EnumerateFiles(sourceFolder);
+            foreach (var d in dirs)
+            {
+                /* dirs are not supported, but if they exists,
+                   log about it so it will be known without needing to check this source code.
+                */
+                Program.LOGGER.Debug("ignoring directory (recursive processing not supported): '{dir}'", d);
+            }
+
+            Program.LOGGER.Debug("start processing {} files from {}", files.Count(), sourceFolder);
+            var okCount = 0;
+            var failCount = 0;
+            foreach (var f in files)
+            {
+                var ok = ProcessCertificate(f, destFolder);
+                if (ok)
+                {
+                    okCount += 1;
+                }
+                else
+                {
+                    failCount += 1;
+                }
+            }
+
+            Program.LOGGER.Info("finished generating certificates, #sharefiles: {} #ok: {} #error: {}", files.Count(), okCount, failCount);
+        }
+
+        private static bool ProcessCertificate(string filename, string dstDir)
+        {
+            Certificates.Bundle bundle;
+            string commonName;
+            string pemOutput;
+
+            var fileContent = File.ReadAllBytes(filename);
             try
             {
-                // protect `Pkcs12Store.Load()` from empty input,
-                // otherwise an empty file ('/dev/null' for example) will crash it with NullReferenceException
-                var fileBytes = File.ReadAllBytes(filename);
-                if (fileBytes.Length == 0)
-                {
-                    throw new IOException("file is empty");
-                }
-
-                var emptyPass = new char[0];
-                var fileStream = new MemoryStream(fileBytes);
-                store.Load(fileStream, emptyPass); // may throw IOException for invalid files
-
-                // after loading inspect the store contents
-                //
-                // messy code, because it the store object returns a non generic IEnumerable.
-                // also,
-                // there may be multiple keys & certificates,
-                // we expect to find only 1 valid key.
-                var storeKeys = new List<string>();
-
-                var iterator = store.Aliases.GetEnumerator();
-                while (iterator.MoveNext())
-                {
-                    var alias = (string)iterator.Current;
-                    var keyForAlias = store.GetKey(alias);
-                    if (keyForAlias == null)
-                    {
-                        continue;
-                    }
-
-                    storeKeys.Add(alias);
-                }
-
-                if (storeKeys.Count != 1)
-                {
-                    throw new IOException(string.Format("{0} out of {1} entries in the Pkcs12Store have a key associated, it should contain exactly 1 key", storeKeys.Count, store.Count));
-                }
-
-                id = storeKeys[0];
+                bundle = Certificates.Bundle.Parse(fileContent);
+                commonName = bundle.GetCommonName();
+                pemOutput = bundle.AsPem();
             }
-            catch (IOException e)
+            catch (Certificates.Invalid e)
             {
                 Program.LOGGER.Debug("failed to load pkcs12 from: {filename} ({err})", Path.GetFileName(filename), e.Message);
-                return;
+                return false;
             }
-
-            var chain = store.GetCertificateChain(id);
-            var serverCert = store.GetCertificate(id).Certificate;
-            var privateKey = store.GetKey(id).Key;
-
-            var commonName = serverCert.SubjectDN.GetValueList(X509Name.CN)[0];
-
-            using (var outFile = new StreamWriter(dstDir + "/" + commonName + ".pem"))
+            catch (Exception e)
             {
-                var pemWriter = new PemWriter(outFile);
-                foreach (var chainCert in chain)
-                {
-                    pemWriter.WriteObject(chainCert.Certificate);
-                }
-
-                pemWriter.WriteObject(privateKey);
+                Program.LOGGER.Error("file {filename} crashed ProcessCertificate(): {e}", filename, e);
+                return false;
             }
 
             Program.LOGGER.Debug("good conversion of pkcs12 to pem: {filename} ({domain})", Path.GetFileName(filename), commonName);
+
+            var outFilename = Path.GetFullPath(dstDir + "/" + commonName + ".pem");
+            using (var outFile = new StreamWriter(outFilename))
+            {
+                Linux.Run.Execute((opts) =>
+                    {
+                        opts.LogCmdline = false;
+                        opts.Cmdline = new[] { "chmod", "600", outFilename };
+                    });
+                outFile.Write(pemOutput);
+            }
+
+            return true;
         }
     }
 }
