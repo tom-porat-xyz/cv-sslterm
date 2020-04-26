@@ -26,7 +26,8 @@ namespace SslTerm.Config
     internal class OptionsLoader<T>
         where T : new()
     {
-        private static PropertyInfo[] options;
+        /// <summary>List of all the relevant properties of {T}.</summary>
+        public static readonly PropertyInfo[] Props;
         private T loadedObject;
 
         static OptionsLoader()
@@ -34,7 +35,7 @@ namespace SslTerm.Config
             // use reflection to inspect the generic type
             var allProps = typeof(T).GetProperties();
             var relevantProps = Array.FindAll(allProps, prop => prop.CanWrite);
-            options = relevantProps;
+            Props = relevantProps;
         }
 
         /// <summary>
@@ -64,7 +65,7 @@ namespace SslTerm.Config
         /// </remarks>
         public T Build()
         {
-            var missing = Array.FindAll(options, prop => prop.GetValue(this.loadedObject) == null);
+            var missing = Array.FindAll(Props, prop => prop.GetValue(this.loadedObject) == null);
             if (missing.Length > 0)
             {
                 var missingMsg = string.Join<PropertyInfo>(", ", missing);
@@ -91,11 +92,11 @@ namespace SslTerm.Config
         /// <exception cref="InvalidOperationException">when the source contains invalid data.</exception>
         public OptionsLoader<T> Load<TV>(OptionsSources.ISource<TV> source)
         {
-            var keys = new Dictionary<PropertyInfo, string>(options.Length);
-            var values = new Dictionary<PropertyInfo, TV>(options.Length);
-            var errors = new Dictionary<PropertyInfo, Exception>(options.Length);
+            var keys = new Dictionary<PropertyInfo, string>(Props.Length);
+            var values = new Dictionary<PropertyInfo, TV>(Props.Length);
+            var errors = new Dictionary<PropertyInfo, Exception>(Props.Length);
 
-            foreach (var prop in options)
+            foreach (var prop in Props)
             {
                 var key = source.NameToKey(prop.Name);
                 var value = source.GetValue(key);

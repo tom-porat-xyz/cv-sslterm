@@ -1,10 +1,12 @@
 namespace SslTerm.Cmd
 {
     using System;
+    using System.Collections.Generic;
     using System.CommandLine;
     using System.CommandLine.Invocation;
     using System.IO;
     using System.Linq;
+    using System.Text.Json;
     using SslTerm.Config;
 
     /// <summary>
@@ -53,6 +55,7 @@ namespace SslTerm.Cmd
             Linux.RootCheck.ThrowIfNotRoot();
             MakeDirs();
             SetupBin();
+            UpdateOptionsJson();
             SetupServices();
             InstallPackages();
         }
@@ -75,6 +78,43 @@ namespace SslTerm.Cmd
             {
                 Linux.Run.Execute("install", "-m", d.Mode, "-o", d.Owner, "-g", d.Group, "-d", d.Path);
             }
+        }
+
+        private static void UpdateOptionsJson()
+        {
+            var file = Constants.Paths.Files.OptionsJson;
+            Dictionary<string, object> data;
+            try
+            {
+                var existingJson = File.ReadAllText(file.Path);
+                data = JsonSerializer.Deserialize<Dictionary<string, object>>(existingJson);
+            }
+            catch (IOException e)
+            {
+                Program.LOGGER.Debug("{f} -> {e}", file, e.Message);
+                data = new Dictionary<string, object>();
+            }
+
+            var defaults = new Options();
+            foreach (var opt in OptionsLoader<Options>.Props)
+            {
+                var key = OptionsSources.JsonData.NormalizeName(opt.Name);
+                if (data.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                data.Add(key, opt.GetValue(defaults));
+            }
+
+            var jsonOptions = new JsonSerializerOptions()
+            {
+                WriteIndented = true,
+            };
+            var outJson = JsonSerializer.Serialize(data, jsonOptions);
+            File.WriteAllText(file.Path, outJson);
+            file.FixPermissions();
+            Program.LOGGER.Warn("configuration file @ {f}", file);
         }
 
         private static void SetupBin()

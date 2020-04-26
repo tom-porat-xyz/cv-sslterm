@@ -159,6 +159,16 @@ namespace SslTerm.Config
                 this.jsonRoot = root;
             }
 
+            /// <summary>Static variation of <see cref="NameToKey(string)"/>.</summary>
+            /// <param name="optionName">Name of a C# property to convert to JSON name.</param>
+            /// <returns>Name of the option in JSON (LikeThis -> like-this).</returns>
+            public static string NormalizeName(string optionName)
+            {
+                optionName = Regex.Replace(optionName, "([a-z])([A-Z])", "$1-$2");
+                optionName = optionName.ToLower();
+                return optionName;
+            }
+
             /// <inheritdoc/>
             public JsonElement? GetValue(string key)
             {
@@ -180,9 +190,7 @@ namespace SslTerm.Config
             /// <inheritdoc/>
             public string NameToKey(string optionName)
             {
-                optionName = Regex.Replace(optionName, "([a-z])([A-Z])", "$1-$2");
-                optionName = optionName.ToLower();
-                return optionName;
+                return NormalizeName(optionName);
             }
 
             /// <inheritdoc/>
