@@ -2,7 +2,6 @@
 {
     using System.CommandLine;
     using System.CommandLine.Builder;
-    using System.CommandLine.Help;
     using System.CommandLine.Parsing;
     using SslTerm.Cmd;
 
@@ -42,13 +41,10 @@
             root.AddCommand(Install.Cmd);
             root.AddCommand(PrepareHaproxy.Cmd);
             root.AddCommand(SyncCerts.Cmd);
+            root.AddCommand(Help.Cmd);
 
             var builder = new CommandLineBuilder(root)
                 .UseDefaults()
-                .UseHelpBuilder((ctx) =>
-                {
-                    return new CustomHelp(ctx.Console);
-                })
                 .UseExceptionHandler((e, ctx) =>
                 {
                     LOGGER.Fatal(e.GetBaseException());
@@ -74,33 +70,6 @@
 
             var logger = NLog.LogManager.GetLogger(string.Empty);
             return logger;
-        }
-
-        /// <summary>
-        /// Subclass it from System.Commandline lib, so we could add more information to the help.
-        /// </summary>
-        internal class CustomHelp : HelpBuilder
-        {
-            /// <summary>
-            /// Initializes a new instance of the <see cref="CustomHelp"/> class.
-            /// </summary>
-            /// <param name="console">console.</param>
-            /// <param name="columnGutter">columnGutter.</param>
-            /// <param name="indentationSize">indentationSize.</param>
-            /// <param name="maxWidth">maxWidth.</param>
-            public CustomHelp(IConsole console, int? columnGutter = null, int? indentationSize = null, int? maxWidth = null)
-                : base(console, columnGutter, indentationSize, maxWidth)
-            {
-            }
-
-            /// <inheritdoc />
-            public override void Write(ICommand command)
-            {
-                base.Write(command);
-
-                // this.Console.Out.Write("\n");
-                // this.Console.Out.Write(OptionsLoader<Options>.Describe());
-            }
         }
     }
 }
