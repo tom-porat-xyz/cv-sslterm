@@ -179,7 +179,13 @@ namespace SslTerm.Config
 
                 try
                 {
-                    return this.jsonRoot.Value.GetProperty(key);
+                    var valueElement = this.jsonRoot.Value.GetProperty(key);
+                    if (valueElement.ValueKind == JsonValueKind.Null)
+                    {
+                        return null;
+                    }
+
+                    return valueElement;
                 }
                 catch (KeyNotFoundException)
                 {
