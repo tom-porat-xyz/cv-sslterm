@@ -27,11 +27,11 @@ namespace SslTerm.Config
             /// <summary>Name of the service installed by `apt-get install haproxy`.</summary>
             public static readonly string Haproxy = "haproxy";
 
-            /// <summary>Service that calls to this app and runs 'sync-certs' command.</summary>
+            /// <summary>Name of the service that calls to this app and runs 'sync-certs' command.</summary>
             public static readonly string SyncCerts = string.Format("{0}-sync-certs", ProgramNames.Name);
 
-            /// <summary>Service that calls to this app and runs 'prepare-haproxy' command.</summary>
-            public static readonly string PrepareHaproxy = string.Format("{0}-prepare-haproxy", ProgramNames.Name);
+            /// <summary>Path to where to place a drop-in override file for the system's HAProxy service.</summary>
+            public static readonly string HaproxyOverridePath = string.Format("/etc/systemd/system/{0}.service", Haproxy);
         }
 
         /// <summary>Filesystem locations used by the program.</summary>

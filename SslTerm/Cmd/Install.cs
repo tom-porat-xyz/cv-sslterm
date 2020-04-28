@@ -56,8 +56,8 @@ namespace SslTerm.Cmd
             MakeDirs();
             SetupBin();
             UpdateOptionsJson();
-            SetupServices();
             InstallPackages();
+            SetupServices();
         }
 
         private static void MakeDirs()
@@ -130,13 +130,10 @@ namespace SslTerm.Cmd
 
         private static void SetupServices()
         {
+            var servicesFolder = Constants.Paths.Folders.Services;
+            /* setup certificate sync process to run on interval */
             var unitFiles = new[]
             {
-                new
-                {
-                    name = Constants.SystemdUnits.PrepareHaproxy + ".service",
-                    contents = Templates.RenderTemplate("prepare-haproxy.service"),
-                },
                 new
                 {
                     name = Constants.SystemdUnits.SyncCerts + ".service",
@@ -150,13 +147,22 @@ namespace SslTerm.Cmd
             };
             foreach (var unit in unitFiles)
             {
-                string filename = Constants.Paths.Folders.Services + "/" + unit.name;
+                string filename = servicesFolder + "/" + unit.name;
                 File.WriteAllText(filename, unit.contents);
                 Linux.Run.Execute("systemctl", "link", filename);
             }
 
+            /* override the system's HAProxy installation */
+            var haproxyOverride = servicesFolder + "/haproxy.conf";
+            var overrideDest = Constants.SystemdUnits.HaproxyOverridePath;
+
+            File.WriteAllText(
+                haproxyOverride,
+                Templates.RenderTemplate("haproxy.service"));
+            Linux.Run.Execute("ln", "-f", "-s", haproxyOverride, overrideDest);
+
+            /* update systemctl to pick up changes & enable the services */
             Linux.Run.Execute("systemctl", "daemon-reload");
-            Linux.Run.Execute("systemctl", "enable", Constants.SystemdUnits.PrepareHaproxy);
             Linux.Run.Execute("systemctl", "enable", Constants.SystemdUnits.SyncCerts + ".timer");
         }
 
@@ -182,7 +188,10 @@ namespace SslTerm.Cmd
                 return;
             }
 
-            Linux.Run.Execute("systemctl", "mask", Constants.SystemdUnits.Haproxy);
+            /* on Debian services are started immediatly during install,
+               to prevent it mask & unmask the service before running apt-get
+            */
+            Linux.Run.Execute("systemctl", "mask", "-f", Constants.SystemdUnits.Haproxy);
             Linux.Run.Execute("apt-get", "update", "-q");
             Linux.Run.Execute(installCmd.Concat(pkgList).ToArray());
             Linux.Run.Execute("systemctl", "unmask", Constants.SystemdUnits.Haproxy);

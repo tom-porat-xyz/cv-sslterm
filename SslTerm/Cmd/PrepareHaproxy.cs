@@ -50,10 +50,6 @@ namespace SslTerm.Cmd
                 cfgfile.Path,
                 Templates.RenderTemplate("haproxy.cfg"));
             cfgfile.FixPermissions();
-
-            File.WriteAllText(
-                "/etc/default/haproxy",
-                Templates.RenderTemplate("etc-default-haproxy"));
         }
 
         private static void CreateDhParams()
