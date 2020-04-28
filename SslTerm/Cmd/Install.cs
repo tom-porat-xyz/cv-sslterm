@@ -1,6 +1,5 @@
 namespace SslTerm.Cmd
 {
-    using System;
     using System.Collections.Generic;
     using System.CommandLine;
     using System.CommandLine.Invocation;
@@ -9,33 +8,10 @@ namespace SslTerm.Cmd
     using System.Text.Json;
     using SslTerm.Config;
 
-    /// <summary>
-    /// Install command.
-    ///
-    /// Supports (and was tested) on `Ubuntu 18.04 Server`.
-    ///
-    /// Running this command requires root, and will perform the following:
-    /// * create all the directories that will be used by this program's commands.
-    /// * "install" this exe, by copying it to a known location.
-    /// * run `apt-get` to install HAProxy and other tools that are needed.
-    /// * register Systemd services that will call this application.
-    ///
-    /// After the installation, HAProxy will be present and enabled (but not running),
-    /// and in addition to it:
-    /// * a cron job that runs 'sync-certs' command on a regular interval.
-    /// * 'prepare-haproxy' should be run before 'haproxy' service,
-    ///   if it fails it will block 'haproxy' from running.
-    ///
-    /// Rebooting the machine, or calling `systemctl start haproxy` will start serving traffic,
-    /// assuming everything is okay.
-    ///
-    /// To debug, use `journalctl` and `systemctl status` command on the relevant services.
-    /// </summary>
+    /// <summary>Install command.</summary>
     public static class Install
     {
-        /// <summary>
-        /// Gets the CLI library object for running this command.
-        /// </summary>
+        /// <summary>Gets the CLI library object for running this command.</summary>
         public static Command Cmd
         {
             get
@@ -47,9 +23,7 @@ namespace SslTerm.Cmd
             }
         }
 
-        /// <summary>
-        /// Run this command.
-        /// </summary>
+        /// <summary>Run this command.</summary>
         public static void RunCommand()
         {
             Linux.RootCheck.ThrowIfNotRoot();

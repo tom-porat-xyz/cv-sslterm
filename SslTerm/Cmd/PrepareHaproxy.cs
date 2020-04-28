@@ -5,22 +5,10 @@ namespace SslTerm.Cmd
     using System.IO;
     using SslTerm.Config;
 
-    /// <summary>
-    /// PrepareHaproxy command.
-    ///
-    /// It should run at least once before HAProxy is started.
-    ///
-    /// Generates a new config for HAProxy,
-    /// the configuration is intended for SSL termination, and it has some knobs to adjust it.
-    ///
-    /// The configuration is placed in a new file ('/etc/haproxy/haproxy.cfg' remains unchanged),
-    /// use '/etc/default/haproxy' to point HAProxy's systemd service to the custom config file.
-    /// </summary>
+    /// <summary>PrepareHaproxy command.</summary>
     public static class PrepareHaproxy
     {
-        /// <summary>
-        /// Gets the CLI library object for running this command.
-        /// </summary>
+        /// <summary>Gets the CLI library object for running this command.</summary>
         public static Command Cmd
         {
             get
@@ -32,9 +20,7 @@ namespace SslTerm.Cmd
             }
         }
 
-        /// <summary>
-        /// Run this command.
-        /// </summary>
+        /// <summary>Run this command.</summary>
         public static void RunCommand()
         {
             Options.Get();

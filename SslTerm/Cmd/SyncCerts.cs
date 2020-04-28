@@ -9,34 +9,10 @@ namespace SslTerm.Cmd
     using SslTerm.Config;
     using SslTerm.Util;
 
-    /// <summary>
-    /// SyncCerts command.
-    ///
-    /// This command should run on the host on a regular interval,
-    /// it will:
-    /// * Mount a CIFS share that is expected to hold certificates.
-    /// * Copy the share contents to a local directory.
-    /// * Parse all the certificate files and convert them to a single PEM file.
-    /// * Copy certs to HAProxy's certificates folder.
-    /// * Reload HAProxy so it will pick up changes.
-    ///
-    /// HAProxy requires each domain to be a single PEM file, with the key and cert chain concatenated.
-    ///
-    /// HAProxy will not ignore invalid files, instead it will crash,
-    /// to counter this, when the sync process finds invalid input, it will log it and continue.
-    ///
-    /// Sync supports PKCS12 certificates ('.p12'/'.pfx' files),
-    /// with a single RSA key,
-    /// a certificate signed by this key (this is the domain to serve),
-    /// any intermediate certificates.
-    ///
-    /// Input is matched based on the file contents!! Doesn't matter what the file name/extension is.
-    /// </summary>
+    /// <summary>SyncCerts command.</summary>
     public static class SyncCerts
     {
-        /// <summary>
-        /// Gets the CLI library object for running this command.
-        /// </summary>
+        /// <summary>Gets the CLI library object for running this command.</summary>
         public static Command Cmd
         {
             get
@@ -49,9 +25,7 @@ namespace SslTerm.Cmd
             }
         }
 
-        /// <summary>
-        /// Run this command.
-        /// </summary>
+        /// <summary>Run this command.</summary>
         /// <param name="noMount">skip calling `mount.cifs` command.</param>
         public static void RunCommand(bool noMount = false)
         {
