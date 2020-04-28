@@ -1,9 +1,12 @@
 [Unit]
 Description=Run sync-certs on a regular interval
+Requires={SystemdUnits.SyncCerts}.service
 
 [Timer]
-OnBootSec=15sec
-OnUnitActiveSec=2min
+AccuracySec=1s
+OnBootSec=0
+OnUnitActiveSec={SystemdUnits.SyncCertsTimer}min
+RandomizedDelaySec={SystemdUnits.SyncCertsTimerRandom}min
 
 [Install]
 WantedBy=timers.target

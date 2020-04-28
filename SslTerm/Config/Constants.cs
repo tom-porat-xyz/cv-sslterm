@@ -30,6 +30,12 @@ namespace SslTerm.Config
             /// <summary>Name of the service that calls to this app and runs 'sync-certs' command.</summary>
             public static readonly string SyncCerts = string.Format("{0}-sync-certs", ProgramNames.Name);
 
+            /// <summary>Minimum interval in minutes to run 'sync-certs'.</summary>
+            public static readonly int SyncCertsTimer = 2;
+
+            /// <summary>Maximum random interval in minutes, to add on top of the minimum interval. </summary>
+            public static readonly int SyncCertsTimerRandom = 3;
+
             /// <summary>Path to where to place a drop-in override file for the system's HAProxy service.</summary>
             public static readonly string HaproxyOverridePath = string.Format("/etc/systemd/system/{0}.service", Haproxy);
         }
