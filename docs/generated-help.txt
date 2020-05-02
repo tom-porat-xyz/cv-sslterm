@@ -1,0 +1,91 @@
+    About
+      Manages an installation of HAProxy.
+      
+      It is responsible for:
+      1. configuring a local HAProxy instance, accepting simple variables, and generating a valid config file.
+      2. running periodic synchronization where SSL certificates are pulled from a central location to the machine.
+      
+      The program is self installing, so it reduces the need for a complex CM solution (like Ansible/Chef).
+      It is intended to run with multiple instances behind a load balancer, passing traffic to application servers.
+      
+      In addition there are some configuration options to support different scenarios, such as accepting Lets Encrypt challenges and others...
+      
+      Installation
+        Tested on Ubuntu 18.04, although it may work or require minimal adjustments to support other Debian based distros
+        
+        This program should be built into a single executable.
+        With the executable anywhere on the target host, run the 'install' command (`./SslTerm install`).
+        
+        Running the command will:
+        * create directory tree at: `/opt/sslterm`
+        * create (an unmounted) mount point at: `/mnt/certs-share`
+        * copy the exe and register it as a global command `sslterm`
+        * install HAProxy (using `apt-get`) along with a few other packages.
+        * add to the system the following systemd units: `haproxy.service`, `sslterm-sync-certs.timer`
+        
+        HAProxy, and the periodic synchronization will not be running after installation, but will run on the next boot,
+        they can also be started using `systemctl start <unit-name>`.
+        The reason for this, is that configuration is required, so this units will crash and will not run anyway.
+        See the [configuration section](#configuration) section for more info.
+        
+      Certificates Synchronization
+        SSL certificates for domains to serve, are expected to be stored in a CIFS/SMB share, and in pkcs12 (.pfx/.p12) files.
+        
+        Filenames don't matter, all files will be attempted, directories are ignored.
+        Valid files are pkcs12 files, that contain a certificate + it's private key.
+        
+        On a random interval between 2-5 minutes systemd will run the `sync-certs` command,
+        the randomness spreads the load, so when there are multiple instances, they will not overwhelm the share.
+        
+        Running the command will:
+        * mount the share (in case it was disconnected since the last attempt)
+        * rsync the all the files in the share into a local folder (to prevent processing failing mid-run due to share disconnecting)
+        * parse all the files, and convert them to a format that HAProxy accepts (single PEM file, key + cert + intermediates certs chain)
+        * rsync the converted files into HAProxy's SSL directory
+        * reload HAProxy service (this should not affect existing connections, thus zero downtime is expected).
+        
+        The sync process will attempt to skip invalid files in the share,
+        this way if junk is written to the share the system will not fail completely.
+        On the other hand, it means it's important to monitor the logs of `sslterm-sync-certs`,
+        because some failures are tolerated, the process may exit with code 0,
+        while in reality the synchronization is broken for whatever reason,
+        and HAProxy is running but unable to serve SSL traffic for some/all domains.
+        
+        
+    Configuration
+      The system will not run without some required configuration, as some options have no sensible default value.
+      Commands will crash when trying to call Options.Get().
+      
+      During install, a default configuration file is created @ '/opt/sslterm/options.json',
+      the file contains all known options, with their default values.
+      Edit this file, and populate the required fields.
+      
+      In addition, environment variables can be passed, which will replace/override the JSON file.
+      
+      
+      Below are all known configuration options:
+        
+        Name                 	Required	Description                                                                                                                    
+        CifsUrl              	yes     	UNC name ("//server/share") of the certificate share, (for more info, run `man mount.cifs`).                                   
+        CifsUser             	        	Username for connecting to the certificate share, (for more info, run `man mount.cifs`).                                       
+        CifsPassword         	        	Password for connecting to the certificate share, (for more info, run `man mount.cifs`).                                       
+        CifsDomain           	        	Domain for connecting to the certificate share, (for more info, run `man mount.cifs`).                                         
+        CifsVersion          	        	Mount option "vers=", protocol version, (for more info, run `man mount.cifs`).                                                 
+        BackendServers       	yes     	List of servers (format of "ADDRESS[:PORT]"), for HAProxy config 'backend app_servers' section.                                
+        BackendHttpCheck     	        	a value indicating whether To use HTTP (true) or TCP (false) health check, for HAProxy config 'backend app_servers' section.   
+        BackendStickySessions	        	a value indicating whether To enable sticky session cookie, for HAProxy config 'backend app_servers' section.                  
+        SslChallengeServers  	        	List of servers (format of "ADDRESS[:PORT]"), for HAProxy config 'backend acme_challenge' section.                             
+        SslChallengeHttpCheck	        	a value indicating whether To use HTTP (true) or TCP (false) health check, for HAProxy config 'backend acme_challenge' section.
+        
+        Name                 	Default	Json Name               	Environment Name                
+        CifsUrl              	null   	cifs-url                	SSLTERM_CIFS_URL                
+        CifsUser             	""     	cifs-user               	SSLTERM_CIFS_USER               
+        CifsPassword         	""     	cifs-password           	SSLTERM_CIFS_PASSWORD           
+        CifsDomain           	""     	cifs-domain             	SSLTERM_CIFS_DOMAIN             
+        CifsVersion          	"3"    	cifs-version            	SSLTERM_CIFS_VERSION            
+        BackendServers       	null   	backend-servers         	SSLTERM_BACKEND_SERVERS         
+        BackendHttpCheck     	false  	backend-http-check      	SSLTERM_BACKEND_HTTP_CHECK      
+        BackendStickySessions	false  	backend-sticky-sessions 	SSLTERM_BACKEND_STICKY_SESSIONS 
+        SslChallengeServers  	[]     	ssl-challenge-servers   	SSLTERM_SSL_CHALLENGE_SERVERS   
+        SslChallengeHttpCheck	false  	ssl-challenge-http-check	SSLTERM_SSL_CHALLENGE_HTTP_CHECK
+        
