@@ -33,17 +33,11 @@ Make sure to constantly review the status of the services and logs for the relev
 i.e integrate it into a monitoring solution.
 
 ## How-To
-### Change how HAProxy or Systemd behave
+### Change how HAProxy or Systemd behavior
 Most files created by the system, have a template file, located in [SslTerm/templates](SslTerm/templates).
 
 [Templates.cs](SslTerm/Templates.cs) is simple wrapper around a real templating library [SmartFormat.NET](https://github.com/axuno/SmartFormat/wiki).
 Basically the entire template file is fed to SmartFormat, and it evaluates content inside `{}`.
-
-Using the templates
-
-```
-
-```
 
 ### Add new configuration options
 
