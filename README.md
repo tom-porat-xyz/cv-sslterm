@@ -154,6 +154,8 @@ it will be used as the description in the configuration section of the help comm
         BackendServers       	yes     	List of servers (format of "ADDRESS[:PORT]"), for HAProxy config 'backend app_servers' section.                                
         BackendHttpCheck     	        	a value indicating whether To use HTTP (true) or TCP (false) health check, for HAProxy config 'backend app_servers' section.   
         BackendStickySessions	        	a value indicating whether To enable sticky session cookie, for HAProxy config 'backend app_servers' section.                  
+        ListenPortsHttp      	        	List of ports that HAProxy HTTP frontend will listen on, can be a list of ports, or ranges (e.g ["80", "8000-8005"]).          
+        ListenPortsHttps     	        	List of ports that HAProxy HTTPS frontend will listen on, can be a list of ports, or ranges (e.g ["443", "4040-4060"]).        
         SslChallengeServers  	        	List of servers (format of "ADDRESS[:PORT]"), for HAProxy config 'backend acme_challenge' section.                             
         SslChallengeHttpCheck	        	a value indicating whether To use HTTP (true) or TCP (false) health check, for HAProxy config 'backend acme_challenge' section.
         
@@ -166,6 +168,8 @@ it will be used as the description in the configuration section of the help comm
         BackendServers       	null   	backend-servers         	SSLTERM_BACKEND_SERVERS         
         BackendHttpCheck     	false  	backend-http-check      	SSLTERM_BACKEND_HTTP_CHECK      
         BackendStickySessions	false  	backend-sticky-sessions 	SSLTERM_BACKEND_STICKY_SESSIONS 
+        ListenPortsHttp      	["80"] 	listen-ports-http       	SSLTERM_LISTEN_PORTS_HTTP       
+        ListenPortsHttps     	["443"]	listen-ports-https      	SSLTERM_LISTEN_PORTS_HTTPS      
         SslChallengeServers  	[]     	ssl-challenge-servers   	SSLTERM_SSL_CHALLENGE_SERVERS   
         SslChallengeHttpCheck	false  	ssl-challenge-http-check	SSLTERM_SSL_CHALLENGE_HTTP_CHECK
         

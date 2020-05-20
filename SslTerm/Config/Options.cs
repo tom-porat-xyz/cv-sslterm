@@ -77,6 +77,16 @@ namespace SslTerm.Config
         public bool BackendStickySessions { get; set; } = false;
 
         /// <summary>
+        /// Gets or sets List of ports that HAProxy HTTP frontend will listen on, can be a list of ports, or ranges (e.g ["80", "8000-8005"]).
+        /// </summary>
+        public string[] ListenPortsHttp { get; set; } = new[] { "80" };
+
+        /// <summary>
+        /// Gets or sets List of ports that HAProxy HTTPS frontend will listen on, can be a list of ports, or ranges (e.g ["443", "4040-4060"]).
+        /// </summary>
+        public string[] ListenPortsHttps { get; set; } = new[] { "443" };
+
+        /// <summary>
         /// Gets or sets List of servers (format of "ADDRESS[:PORT]"), for HAProxy config 'backend acme_challenge' section.
         /// </summary>
         public string[] SslChallengeServers { get; set; } = new string[0];
