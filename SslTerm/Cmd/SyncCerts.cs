@@ -135,7 +135,17 @@ namespace SslTerm.Cmd
             var failCount = 0;
             foreach (var f in files)
             {
-                var ok = ProcessCertificate(f, destFolder);
+                bool ok;
+                try
+                {
+                    ok = ProcessCertificate(f, destFolder);
+                }
+                catch (Exception e)
+                {
+                    Program.LOGGER.Error("file {filename} crashed ProcessCertificate(): {e}", f, e);
+                    ok = false;
+                }
+
                 if (ok)
                 {
                     okCount += 1;
@@ -165,11 +175,6 @@ namespace SslTerm.Cmd
             catch (Certificates.Invalid e)
             {
                 Program.LOGGER.Debug("failed to load pkcs12 from: {filename} ({err})", Path.GetFileName(filename), e.Message);
-                return false;
-            }
-            catch (Exception e)
-            {
-                Program.LOGGER.Error("file {filename} crashed ProcessCertificate(): {e}", filename, e);
                 return false;
             }
 
