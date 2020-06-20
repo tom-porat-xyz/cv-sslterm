@@ -47,6 +47,11 @@ namespace SslTerm.Cmd
             var mountPoint = Constants.Paths.Folders.MountPoint;
             var credsFile = Constants.Paths.Files.SyncCertsCifsCreds;
 
+	    Linux.Run.Execute(
+                "mkdir",
+                "-p",
+                mountPoint.Path);
+
             File.WriteAllText(
                 credsFile.Path,
                 Templates.RenderTemplate("cifs-credentials"));
