@@ -127,7 +127,7 @@ namespace SslTerm.Cmd
             }
 
             /* override the system's HAProxy installation */
-            var haproxyOverride = servicesFolder + "/haproxy.conf";
+            var haproxyOverride = servicesFolder + "/haproxy.service";
             var overrideDest = Constants.SystemdUnits.HaproxyOverridePath;
 
             File.WriteAllText(
