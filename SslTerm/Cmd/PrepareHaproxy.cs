@@ -45,7 +45,8 @@ namespace SslTerm.Cmd
             //
             // https://cbonte.github.io/haproxy-dconv/1.8/configuration.html#3.1-ssl-dh-param-file
             var dhfile = Constants.Paths.Files.HaproxyDhParams;
-            if (!File.Exists(dhfile.Path))
+
+            if (!FileExists(dhfile.Path))
             {
                 Program.LOGGER.Warn("creating new DH parameters, it WILL take some time (~30-60 seconds)");
                 Linux.Run.Execute("openssl", "dhparam", "-out", dhfile.Path, "2048");
@@ -59,7 +60,7 @@ namespace SslTerm.Cmd
         private static void CreateDefaultCert()
         {
             var crtfile = Constants.Paths.Files.HaproxyDefaultCert;
-            if (!File.Exists(crtfile.Path))
+            if (!FileExists(crtfile.Path))
             {
                 Program.LOGGER.Warn("creating new default certificate (self-signed)");
                 Linux.Run.Execute(
@@ -73,6 +74,12 @@ namespace SslTerm.Cmd
 
             crtfile.FixPermissions();
             Program.LOGGER.Info("default certificate: {crtfile}", crtfile);
+        }
+
+        private static bool FileExists(string fileName)
+        {
+            var info = new FileInfo(fileName);
+            return info.Exists && info.Length > 0;
         }
     }
 }
