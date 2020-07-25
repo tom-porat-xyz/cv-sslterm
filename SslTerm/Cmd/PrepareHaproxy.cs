@@ -44,12 +44,17 @@ namespace SslTerm.Cmd
             // this function will generate it if needed.
             //
             // https://cbonte.github.io/haproxy-dconv/1.8/configuration.html#3.1-ssl-dh-param-file
+            //
+            // the `-dsaparam` really improves cold-start times,
+            // and should pose no risks as it is intended for this use case of epehrmal parameters.
+            //
+            // https://www.openssl.org/docs/man1.1.1/man1/dhparam.html#OPTIONS
             var dhfile = Constants.Paths.Files.HaproxyDhParams;
 
             if (!FileExists(dhfile.Path))
             {
-                Program.LOGGER.Warn("creating new DH parameters, it WILL take some time (~30-60 seconds)");
-                Linux.Run.Execute("openssl", "dhparam", "-out", dhfile.Path, "2048");
+                Program.LOGGER.Warn("creating new DH parameters.");
+                Linux.Run.Execute("openssl", "dhparam", "-dsaparam", "-out", dhfile.Path, "2048");
             }
 
             dhfile.FixPermissions();
